@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+industry.zip
+forecasts.csv
+index.html
+.DS_Store

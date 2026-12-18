@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailroom — Industry risk lab</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ef;color:#162f32;margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:1190px;margin:auto;padding:24px 4% 60px}
+header,.row,.controls,.stats{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}header{border-bottom:1px solid #becac6;padding-bottom:15px}b.logo{font-size:22px;letter-spacing:-1px}small,label,th{font:600 11px/1.6 monospace;letter-spacing:.07em;text-transform:uppercase;color:#486461}h1{font:normal clamp(34px,5vw,58px)/1.1 Georgia;margin:32px 0 12px;letter-spacing:-.035em}h2{font:normal 25px Georgia;margin:0 0 8px}p{margin:8px 0 16px;max-width:780px}select{padding:10px 25px 10px 10px;background:white;border:1px solid #b6c6bf;border-radius:5px;font:15px inherit;color:inherit;display:block;width:100%;margin-top:4px}label{flex:1;min-width:145px}.stats{margin:24px 0 0;background:#123c3c;padding:20px 24px;border-radius:10px 10px 0 0;color:white}.stats small{color:#bbd5d0}.stats strong{display:block;font-size:29px;font-weight:500;font-variant-numeric:tabular-nums}.panel{padding:22px;background:white;border:1px solid #dce2df;margin-bottom:20px;border-radius:9px}.plot{border-radius:0 0 9px 9px}svg{width:100%;display:block;overflow:visible}.legend{font-size:13px}.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}td,th{text-align:right;padding:10px 5px;border-bottom:1px solid #e0e7e2}td:first-child,th:first-child{text-align:left}tr.active{background:#e4f5ee}#bars div{display:grid;grid-template-columns:60px 1fr 65px;align-items:center;gap:6px;font:12px monospace;margin:7px 0}i{display:block;height:8px;background:#be5033;border-radius:2px}a{color:#086b62}.muted{font-size:13px;color:#46635e}#readout{font:13px monospace;min-height:21px}#chart{touch-action:pan-y;cursor:crosshair}.scroll{overflow:auto}@media(max-width:850px){.grid{display:block}.panel{padding:15px}.stats div{width:45%}.stats strong{font-size:23px}}
+</style><main>
+<header><b class="logo">◩ Tailroom</b><small>Risk research &nbsp; / &nbsp; 1990–2025</small></header>
+<h1>When does a risk model miss?</h1>
+<p>Compare tomorrow’s 99% loss threshold with what actually happened. A calibrated model should see about one breach every 100 trading days. Do those breaches arrive together?</p>
+<div class="controls"><label>Industry mix<select id="book"></select></label><label>Risk model<select id="model"></select></label><label>Historical window<select id="period"></select></label></div>
+<div class="stats" id="stats"></div>
+<section class="panel plot"><div class="row"><h2>Daily loss and forecast</h2><div class="legend">■ Loss &nbsp; <span style="color:#00806b">━ 99% VaR</span> &nbsp; <span style="color:#bf4327">● Breach</span></div></div>
+<svg viewBox="0 0 1000 265" id="chart" role="img" aria-label="Daily loss and prior-day forecast"></svg>
+<div id="readout"></div><div class="muted">Move across the chart or use the arrow keys to inspect a day. Negative losses are gains.</div></section>
+<div class="grid"><section class="panel"><h2>Model diagnostics</h2><small>Full sample · 9,067 trading days</small><div class="scroll"><table><thead><tr><th>Model</th><th>Breaches</th><th>Score</th><th>Coverage p</th><th>Indep. p</th></tr></thead><tbody id="diag"></tbody></table></div><p id="finding"></p><p class="muted">Lower quantile loss is better. A small coverage p-value flags an unexpected breach rate. A small independence p-value flags dependence between consecutive breaches. Neither test establishes safety.</p><p class="muted" id="interval"></p></section>
+<section class="panel"><h2>Worst day in window</h2><small id="day"></small><div id="bars"></div><div class="muted">Industry contributions in percentage points. Green offsets the loss.</div></section></div>
+<details><summary>Method, assumptions and source</summary><p>Daily rebalanced portfolios of ten value-weighted US industries. No trading costs. Historical simulation uses the five worst observations in the previous 500 sessions. The normal model uses exponentially weighted volatility with 0.94 decay. Filtered history rescales past shocks to current volatility. Expected shortfall (ES) estimates the average loss in the forecast tail.</p><p id="weights"></p><p>Source: <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_10_ind_port.html">Kenneth R. French Data Library</a>. Revised historical data. Research example only.</p></details>
+</main><script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), fmt=x=>x.toFixed(2)+'%',date=x=>String(x).replace(/(....)(..)(..)/,'$1-$2-$3');
+const periods={'Financial crisis':[20080901,20090331],'COVID sell-off':[20200201,20200630],'2022 tightening':[20220101,20221231],'Full sample':[19900101,20251231]};
+const models=Object.keys(data.books.Balanced.metrics);
+for(const [id,items] of Object.entries({book:Object.keys(data.books),model:models,period:Object.keys(periods)})){
+ for(const s of items)$(id).add(new Option(s,s));$(id).onchange=render}
+$('model').selectedIndex=2;
+function render(){
+const b=data.books[$('book').value],j=$('model').selectedIndex,[lo,hi]=periods[$('period').value],r=b.series.filter(a=>a[0]>=lo&&a[0]<=hi),n=r.length;
+const worst=r.reduce((a,c)=>c[1]>a[1]?c:a),hits=r.filter(a=>a[1]>a[2+j]),mean=i=>r.reduce((v,a)=>v+a[i],0)/n;
+$('stats').innerHTML=[['Breaches',hits.length+' / '+n],['Breach rate',fmt(100*hits.length/n)],['Mean VaR',fmt(mean(2+j))],['Worst loss',fmt(worst[1])]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+const bottom=Math.floor(Math.min(...r.map(a=>a[1]))),top=Math.ceil(Math.max(...r.map(a=>Math.max(a[1],a[2+j])))),X=i=>50+i*935/(n-1),Y=v=>12+218*(top-v)/(top-bottom);
+let svg='';
+for(let i=0;i<=4;i++){let v=bottom+i*(top-bottom)/4;svg+='<path stroke="#dde5e2" d="M50 '+Y(v)+'H985"/><text x="40" text-anchor="end" y="'+(Y(v)+4)+'" font-size="12">'+v.toFixed(1)+'%</text>'}
+for(let i=0;i<5;i++){let k=Math.round(i*(n-1)/4);svg+='<text x="'+X(k)+'" y="255" text-anchor="middle" font-size="12">'+date(r[k][0]).slice(0,7)+'</text>'}
+for(const [col,color,width] of [[1,'#94a9ae',1],[2+j,'#00806b',2.3]])svg+='<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'" points="'+r.map((a,i)=>X(i).toFixed(2)+','+Y(a[col]).toFixed(2)).join(' ')+'"/>';
+r.forEach((a,i)=>{if(a[1]>a[2+j])svg+='<circle fill="#c54726" cx="'+X(i)+'" cy="'+Y(a[1])+'" r="3.5"/>'});
+let chart=$('chart');chart.innerHTML=svg+'<path id="cursor" stroke="#173939" stroke-dasharray="4 3"/>';chart.setAttribute('tabindex','0');
+let index=r.indexOf(worst);function inspect(i){index=Math.min(n-1,Math.max(0,i));let a=r[index];$('cursor').setAttribute('d','M'+X(index)+' 12V230');$('readout').textContent=date(a[0])+'   /   Loss '+fmt(a[1])+'   /   VaR '+fmt(a[2+j])+'   /   ES '+fmt(a[5+j])+(a[1]>a[2+j]?'   /   BREACH':'')}
+inspect(index);chart.onpointermove=e=>{let p=chart.getBoundingClientRect();inspect(Math.round(((e.clientX-p.left)/p.width*1000-50)*(n-1)/935))};
+chart.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();inspect(index+(e.key==='ArrowLeft'?-1:1))}};
+const pv=x=>x==null?'n/a':x<.001?'&lt;.001':x.toFixed(3);
+$('diag').innerHTML=models.map((k,i)=>{let m=b.metrics[k];return '<tr class="'+(i===j?'active':'')+'">'+[k,m.breaches,m.score.toFixed(4),pv(m.coverage_p),pv(m.independence_p)].map(v=>'<td>'+v+'</td>').join('')+'</tr>'}).join('');
+let m=b.metrics[models[j]];$('finding').textContent='On breach days, losses averaged '+fmt(m.breach_loss)+' against mean forecast ES of '+fmt(m.breach_es)+'. This is a descriptive check, not an ES test.';
+$('interval').textContent=j?'95% paired block-bootstrap interval for score difference vs historical simulation: '+m.interval.map(v=>v.toFixed(4)).join(' to ')+'. Negative values favor the selected model.':'Historical simulation is the benchmark for the paired score comparison.';
+$('day').textContent=date(worst[0])+'  /  '+fmt(worst[1])+' loss';const parts=worst.slice(8),max=Math.max(...parts.map(Math.abs));
+$('bars').innerHTML=parts.map((v,i)=>[data.sectors[i],v]).sort((a,b)=>b[1]-a[1]).map(([s,v])=>'<div>'+s+'<i style="width:'+Math.abs(v)*100/max+'%;background:'+(v<0?'#00806b':'#be5033')+'"></i><span>'+v.toFixed(2)+'</span></div>').join('');
+$('weights').textContent=data.sectors.map((s,i)=>s+' '+b.weights[i]+'%').join(' · ')}
+render();
+</script></html>
